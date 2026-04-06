@@ -152,7 +152,7 @@ tfoot td{padding:10px 12px;font-weight:600;background:var(--surface2)}
     <div class="login-err" id="login-err">Mật khẩu không đúng!</div>
     <input type="password" id="login-pass" placeholder="Nhập mật khẩu..." onkeydown="if(event.key==='Enter')doLogin()">
     <button class="btn primary" style="width:100%;justify-content:center" onclick="doLogin()">Đăng nhập →</button>
-    <p style="font-size:11px;color:var(--text3);margin-top:14px;text-align:center">Mọi thay đổi sẽ được đồng bộ cho cả team</p>
+    <p style="font-size:11px;color:var(--text3);margin-top:14px;text-align:center">Dùng offline: mật khẩu mặc định <b>admin123</b></p>
   </div>
 </div>
 
@@ -307,7 +307,9 @@ tfoot td{padding:10px 12px;font-weight:600;background:var(--surface2)}
 <script>
 // ─── Config ───────────────────────────────────────────────────────────────────
 const API = '';  // same origin
+const OFFLINE_PASS = 'admin123'; // mật khẩu mặc định khi dùng offline (file HTML)
 let token = '';
+let isOffline = false;
 let WARN_DAYS = 3;
 let data = {'server-mov':[],'tuan':[],'hostinger':[]};
 let currentView = 'dashboard';
@@ -315,32 +317,87 @@ let editSheet = null, editIdx = null;
 let syncInterval = null;
 
 // ─── Auth ─────────────────────────────────────────────────────────────────────
-function doLogin() {
+async function doLogin() {
   const pass = document.getElementById('login-pass').value.trim();
   if (!pass) return;
-  token = pass;
+  const btn = document.querySelector('.login-box .btn');
+  btn.textContent = 'Đang kết nối...'; btn.disabled = true;
   document.getElementById('login-err').style.display = 'none';
-  fetchData().then(ok => {
-    if (ok) {
-      document.getElementById('login-screen').style.display = 'none';
-      document.getElementById('app-screen').style.display = '';
-      document.getElementById('user-label').textContent = 'Member';
-      document.getElementById('today-label').textContent = 'Hôm nay: ' + new Date().toLocaleDateString('vi-VN', {weekday:'long',day:'2-digit',month:'2-digit',year:'numeric'});
-      startAutoSync();
-    } else {
-      document.getElementById('login-err').style.display = '';
-      token = '';
-    }
-  });
-}
-function doLogout() {
+
+  // Thử kết nối server trước
+  const serverOk = await tryServerLogin(pass);
+  if (serverOk) {
+    enterApp('Team (Online)');
+    return;
+  }
+
+  // Không có server → thử offline mode
+  if (pass === OFFLINE_PASS || localStorage.getItem('offline_pass') === pass) {
+    isOffline = true;
+    token = pass;
+    loadOfflineData();
+    enterApp('Offline');
+    return;
+  }
+
+  // Cả 2 đều fail
+  document.getElementById('login-err').innerHTML = 
+    'Sai mật khẩu! <br><small style="font-weight:normal">Offline mặc định: <b>admin123</b></small>';
+  document.getElementById('login-err').style.display = '';
+  btn.textContent = 'Đăng nhập →'; btn.disabled = false;
   token = '';
+}
+
+async function tryServerLogin(pass) {
+  try {
+    const r = await fetch(API + '/api/health', {signal: AbortSignal.timeout(3000)});
+    if (!r.ok) return false;
+    // Server có → thử auth
+    const testR = await fetch(API + '/api/data', {
+      method: 'POST',
+      headers: {'Content-Type':'application/json','Authorization':'Bearer '+pass},
+      body: JSON.stringify({_ping:true}),
+      signal: AbortSignal.timeout(3000)
+    });
+    if (testR.status === 401) return false;
+    token = pass; isOffline = false;
+    const d = await fetch(API + '/api/data').then(r=>r.json());
+    data = d; WARN_DAYS = d.warn_days || 3;
+    return true;
+  } catch(e) { return false; }
+}
+
+function enterApp(userLabel) {
+  document.getElementById('login-screen').style.display = 'none';
+  document.getElementById('app-screen').style.display = '';
+  document.getElementById('user-label').textContent = userLabel;
+  document.getElementById('today-label').textContent = 'Hôm nay: ' + new Date().toLocaleDateString('vi-VN', {weekday:'long',day:'2-digit',month:'2-digit',year:'numeric'});
+  const btn = document.querySelector('.login-box .btn');
+  btn.textContent = 'Đăng nhập →'; btn.disabled = false;
+  if (!isOffline) startAutoSync();
+  else setSyncStatus('ok', 'Chế độ Offline');
+  renderDashboard();
+}
+
+function doLogout() {
+  token = ''; isOffline = false;
   clearInterval(syncInterval);
   document.getElementById('login-screen').style.display = 'flex';
   document.getElementById('app-screen').style.display = 'none';
   document.getElementById('login-pass').value = '';
 }
 document.getElementById('login-pass').addEventListener('keydown', e => { if(e.key==='Enter') doLogin(); });
+
+// ─── Offline storage ──────────────────────────────────────────────────────────
+function loadOfflineData() {
+  try {
+    const s = localStorage.getItem('srv_offline_v2');
+    if (s) { const d = JSON.parse(s); data = d; WARN_DAYS = d.warn_days || 3; }
+  } catch(e) {}
+}
+function saveOfflineData() {
+  try { data.warn_days = WARN_DAYS; localStorage.setItem('srv_offline_v2', JSON.stringify(data)); } catch(e) {}
+}
 
 // ─── Sync ─────────────────────────────────────────────────────────────────────
 function setSyncStatus(state, msg) {
@@ -350,33 +407,28 @@ function setSyncStatus(state, msg) {
   lbl.textContent = msg;
 }
 async function fetchData() {
+  if (isOffline) { setSyncStatus('ok', 'Chế độ Offline'); return true; }
   setSyncStatus('loading', 'Đang tải...');
   try {
-    const r = await fetch(API + '/api/data');
+    const r = await fetch(API + '/api/data', {signal: AbortSignal.timeout(5000)});
     if (!r.ok) { setSyncStatus('err', 'Lỗi kết nối'); return false; }
     const d = await r.json();
-    // test write auth by attempting save with token
-    const testR = await fetch(API + '/api/data', {
-      method: 'POST',
-      headers: {'Content-Type':'application/json','Authorization':'Bearer '+token},
-      body: JSON.stringify(d)
-    });
-    if (testR.status === 401) { setSyncStatus('err', 'Sai mật khẩu'); return false; }
-    data = d;
-    WARN_DAYS = d.warn_days || 3;
-    setSyncStatus('ok', 'Đã đồng bộ ' + new Date().toLocaleTimeString('vi-VN'));
+    data = d; WARN_DAYS = d.warn_days || 3;
+    setSyncStatus('ok', 'Đồng bộ ' + new Date().toLocaleTimeString('vi-VN'));
     document.getElementById('last-updated').textContent = d.last_updated ? new Date(d.last_updated).toLocaleString('vi-VN') : '—';
     return true;
   } catch(e) { setSyncStatus('err', 'Mất kết nối'); return false; }
 }
 async function pushData() {
+  data.warn_days = WARN_DAYS;
+  if (isOffline) { saveOfflineData(); setSyncStatus('ok', 'Đã lưu (Offline)'); return true; }
   setSyncStatus('loading', 'Đang lưu...');
   try {
-    data.warn_days = WARN_DAYS;
     const r = await fetch(API + '/api/data', {
       method: 'POST',
       headers: {'Content-Type':'application/json','Authorization':'Bearer '+token},
-      body: JSON.stringify(data)
+      body: JSON.stringify(data),
+      signal: AbortSignal.timeout(5000)
     });
     if (!r.ok) { setSyncStatus('err', 'Lỗi lưu'); toast('Lỗi lưu dữ liệu!','error'); return false; }
     const res = await r.json();
@@ -388,14 +440,13 @@ async function pushData() {
 async function syncNow() {
   await fetchData();
   refreshCurrentView();
-  toast('Đã đồng bộ dữ liệu!', 'info');
+  toast(isOffline ? 'Chế độ Offline — dữ liệu lưu local' : 'Đã đồng bộ dữ liệu!', 'info');
 }
 function startAutoSync() {
   clearInterval(syncInterval);
   syncInterval = setInterval(async () => {
-    await fetchData();
-    refreshCurrentView();
-  }, 30000); // every 30s
+    await fetchData(); refreshCurrentView();
+  }, 30000);
 }
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────

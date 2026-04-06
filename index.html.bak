@@ -1,0 +1,558 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>⚡ Server Manager — Team</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#f5f7fb;--surface:#fff;--surface2:#f0f4ff;--border:#e2e8f5;--border2:#c8d6f5;
+  --text:#1a1f2e;--text2:#64748b;--text3:#94a3b8;
+  --blue:#3b82f6;--blue-bg:#eff6ff;--blue-text:#1d4ed8;
+  --green:#10b981;--green-bg:#ecfdf5;--green-text:#065f46;
+  --red:#ef4444;--red-bg:#fef2f2;--red-text:#991b1b;
+  --amber:#f59e0b;--amber-bg:#fffbeb;--amber-text:#92400e;
+  --purple:#7c3aed;--purple-bg:#f5f3ff;--purple-text:#4c1d95;
+  --radius:10px;--radius-sm:7px;
+  --shadow:0 1px 3px rgba(0,0,0,.07);
+}
+@media(prefers-color-scheme:dark){:root{
+  --bg:#0f1117;--surface:#1a1f2e;--surface2:#1e2436;--border:#2d3748;
+  --text:#e2e8f0;--text2:#94a3b8;--text3:#64748b;
+  --blue:#60a5fa;--blue-bg:#1e3a5f;--blue-text:#93c5fd;
+  --green:#34d399;--green-bg:#064e3b;--green-text:#6ee7b7;
+  --red:#f87171;--red-bg:#450a0a;--red-text:#fca5a5;
+  --amber:#fbbf24;--amber-bg:#451a03;--amber-text:#fde68a;
+  --purple:#a78bfa;--purple-bg:#2e1065;--purple-text:#c4b5fd;
+}}
+body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Arial,sans-serif;font-size:14px;color:var(--text);background:var(--bg);min-height:100vh}
+
+/* Login */
+.login-wrap{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:20px}
+.login-box{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:36px 32px;width:380px;max-width:100%;box-shadow:var(--shadow)}
+.login-box h1{font-size:20px;font-weight:600;margin-bottom:6px}
+.login-box p{font-size:13px;color:var(--text2);margin-bottom:24px}
+.login-box input{width:100%;padding:10px 12px;border:1px solid var(--border);border-radius:var(--radius-sm);background:var(--surface);color:var(--text);font-size:14px;margin-bottom:12px}
+.login-box input:focus{outline:none;border-color:var(--blue)}
+.login-err{color:var(--red-text);background:var(--red-bg);border:1px solid var(--red);border-radius:var(--radius-sm);padding:9px 12px;font-size:13px;margin-bottom:12px;display:none}
+
+/* Layout */
+.sidebar{position:fixed;top:0;left:0;width:220px;height:100vh;background:var(--surface);border-right:1px solid var(--border);display:flex;flex-direction:column;z-index:50;overflow-y:auto}
+.main{margin-left:220px;padding:24px;min-height:100vh}
+.logo{padding:18px 16px 14px;border-bottom:1px solid var(--border)}
+.logo h1{font-size:15px;font-weight:600}
+.logo .sync-status{font-size:11px;margin-top:4px;display:flex;align-items:center;gap:5px}
+.sync-dot{width:7px;height:7px;border-radius:50%;background:var(--text3);flex-shrink:0}
+.sync-dot.ok{background:var(--green)}.sync-dot.err{background:var(--red)}.sync-dot.loading{background:var(--amber)}
+.nav{padding:10px 8px;flex:1}
+.nav-label{font-size:10px;font-weight:600;color:var(--text3);text-transform:uppercase;letter-spacing:.8px;padding:6px 10px 4px}
+.nav-item{display:flex;align-items:center;gap:10px;padding:9px 10px;border-radius:var(--radius-sm);cursor:pointer;color:var(--text2);font-size:13px;transition:all .15s;border:none;background:none;width:100%;text-align:left}
+.nav-item:hover{background:var(--surface2);color:var(--text)}
+.nav-item.active{background:var(--blue-bg);color:var(--blue-text);font-weight:500}
+.nav-item .icon{width:18px;text-align:center;font-size:15px}
+.nav-badge{margin-left:auto;background:var(--red);color:#fff;border-radius:10px;padding:1px 7px;font-size:10px}
+.sidebar-footer{padding:12px 16px;border-top:1px solid var(--border);font-size:11px;color:var(--text3)}
+.sidebar-footer b{color:var(--text2)}
+
+/* Stats */
+.stat-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:22px}
+.stat-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:16px 18px;box-shadow:var(--shadow)}
+.stat-card .s-label{font-size:11px;color:var(--text2);font-weight:500;margin-bottom:8px;text-transform:uppercase;letter-spacing:.5px}
+.stat-card .s-val{font-size:28px;font-weight:600}
+.stat-card.blue .s-val{color:var(--blue)}.stat-card.green .s-val{color:var(--green)}
+.stat-card.red .s-val{color:var(--red)}.stat-card.amber .s-val{color:var(--amber)}
+
+/* Panel */
+.panel{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);box-shadow:var(--shadow);margin-bottom:20px;overflow:hidden}
+.panel-head{display:flex;align-items:center;justify-content:space-between;padding:14px 18px;border-bottom:1px solid var(--border);flex-wrap:wrap;gap:10px}
+.panel-head h2{font-size:14px;font-weight:600}
+.page-header{display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:22px;flex-wrap:wrap;gap:12px}
+.page-title h2{font-size:20px;font-weight:600;margin-bottom:3px}
+.page-title p{font-size:13px;color:var(--text2)}
+
+/* Table */
+.tbl-wrap{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:13px}
+thead th{background:var(--surface2);color:var(--text2);font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.5px;padding:9px 12px;text-align:left;white-space:nowrap;border-bottom:1px solid var(--border)}
+tbody td{padding:10px 12px;border-bottom:1px solid var(--border);vertical-align:middle}
+tbody tr:last-child td{border-bottom:none}
+tbody tr:hover td{background:var(--surface2)}
+.expired-row td{background:var(--red-bg)!important}
+.warn-row td{background:var(--amber-bg)!important}
+tfoot td{padding:10px 12px;font-weight:600;background:var(--surface2)}
+
+/* Badge */
+.badge{display:inline-flex;align-items:center;gap:4px;padding:3px 9px;border-radius:20px;font-size:11px;font-weight:600;white-space:nowrap}
+.badge::before{content:'';width:6px;height:6px;border-radius:50%;flex-shrink:0}
+.badge.active{background:var(--green-bg);color:var(--green-text)}.badge.active::before{background:var(--green)}
+.badge.expired{background:var(--red-bg);color:var(--red-text)}.badge.expired::before{background:var(--red)}
+.badge.warning{background:var(--amber-bg);color:var(--amber-text)}.badge.warning::before{background:var(--amber)}
+.badge.unknown{background:var(--surface2);color:var(--text2)}.badge.unknown::before{background:var(--text3)}
+
+/* Buttons */
+.btn{display:inline-flex;align-items:center;gap:6px;padding:8px 14px;border-radius:var(--radius-sm);border:1px solid var(--border);background:var(--surface);color:var(--text);cursor:pointer;font-size:13px;font-weight:500;transition:all .15s}
+.btn:hover{background:var(--surface2)}
+.btn.primary{background:var(--blue);color:#fff;border-color:var(--blue)}.btn.primary:hover{filter:brightness(1.1)}
+.btn.success{background:var(--green);color:#fff;border-color:var(--green)}
+.btn.sm{padding:6px 11px;font-size:12px}
+.icon-btn{width:30px;height:30px;border-radius:var(--radius-sm);border:1px solid var(--border);background:transparent;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;font-size:14px;transition:all .15s;color:var(--text2)}
+.icon-btn:hover{background:var(--surface2)}.icon-btn.del:hover{background:var(--red-bg);border-color:var(--red);color:var(--red-text)}
+.actions{display:flex;gap:5px}
+
+/* Modal */
+.modal-overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:200;align-items:center;justify-content:center}
+.modal-overlay.open{display:flex}
+.modal{background:var(--surface);border-radius:var(--radius);border:1px solid var(--border);width:600px;max-width:96vw;max-height:92vh;display:flex;flex-direction:column;box-shadow:0 20px 60px rgba(0,0,0,.2)}
+.modal-head{display:flex;align-items:center;justify-content:space-between;padding:18px 22px;border-bottom:1px solid var(--border)}
+.modal-head h3{font-size:15px;font-weight:600}
+.modal-body{padding:22px;overflow-y:auto;flex:1}
+.modal-foot{padding:14px 22px;border-top:1px solid var(--border);display:flex;justify-content:flex-end;gap:8px}
+.form-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.form-group{display:flex;flex-direction:column;gap:5px}
+.form-group.full{grid-column:1/-1}
+.form-group label{font-size:12px;font-weight:500;color:var(--text2)}
+.form-group input,.form-group select,.form-group textarea{padding:9px 11px;border-radius:var(--radius-sm);border:1px solid var(--border);background:var(--surface);color:var(--text);font-size:13px;font-family:inherit;transition:border .15s;width:100%}
+.form-group input:focus,.form-group select:focus,.form-group textarea:focus{outline:none;border-color:var(--blue)}
+.form-group textarea{resize:vertical;min-height:70px}
+
+/* Cost */
+.cost-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:16px}
+.cost-card{border:1px solid var(--border);border-radius:var(--radius-sm);padding:14px 16px}
+.cost-card .c-label{font-size:11px;color:var(--text2);font-weight:600;text-transform:uppercase;letter-spacing:.5px;margin-bottom:6px}
+.cost-card .c-val{font-size:19px;font-weight:600}
+
+/* Search */
+.search-bar{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.search-bar input{padding:8px 12px;border-radius:var(--radius-sm);border:1px solid var(--border);background:var(--surface);color:var(--text);font-size:13px;width:220px}
+.search-bar input:focus{outline:none;border-color:var(--blue)}
+
+/* Toast */
+.toast{position:fixed;bottom:24px;right:24px;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-sm);padding:12px 18px;font-size:13px;box-shadow:0 8px 24px rgba(0,0,0,.15);z-index:999;transform:translateY(80px);opacity:0;transition:all .3s;max-width:320px}
+.toast.show{transform:translateY(0);opacity:1}
+.toast.success{border-left:4px solid var(--green)}.toast.error{border-left:4px solid var(--red)}
+.toast.info{border-left:4px solid var(--blue)}
+
+/* Readonly badge */
+.ro-badge{display:inline-flex;align-items:center;gap:5px;padding:3px 9px;border-radius:20px;font-size:11px;background:var(--surface2);color:var(--text2);border:1px solid var(--border)}
+
+.view{display:none}.view.active{display:block}
+.td-mono{font-family:monospace;font-size:12px}.td-sm{font-size:12px}
+.tag{display:inline-block;padding:2px 7px;border-radius:4px;font-size:11px;background:var(--surface2);color:var(--text2);border:1px solid var(--border)}
+@media(max-width:768px){.sidebar{display:none}.main{margin-left:0;padding:14px}.stat-grid{grid-template-columns:1fr 1fr}.form-grid{grid-template-columns:1fr}.form-group.full{grid-column:1}.cost-grid{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+
+<!-- LOGIN -->
+<div id="login-screen" class="login-wrap">
+  <div class="login-box">
+    <h1>⚡ Server Manager</h1>
+    <p>Đăng nhập để tiếp tục</p>
+    <div class="login-err" id="login-err">Mật khẩu không đúng!</div>
+    <input type="password" id="login-pass" placeholder="Nhập mật khẩu..." onkeydown="if(event.key==='Enter')doLogin()">
+    <button class="btn primary" style="width:100%;justify-content:center" onclick="doLogin()">Đăng nhập →</button>
+    <p style="font-size:11px;color:var(--text3);margin-top:14px;text-align:center">Mọi thay đổi sẽ được đồng bộ cho cả team</p>
+  </div>
+</div>
+
+<!-- APP -->
+<div id="app-screen" style="display:none">
+
+<div class="sidebar">
+  <div class="logo">
+    <h1>⚡ Server Manager</h1>
+    <div class="sync-status">
+      <div class="sync-dot" id="sync-dot"></div>
+      <span id="sync-label" style="color:var(--text3);font-size:11px">Đang kết nối...</span>
+    </div>
+  </div>
+  <nav class="nav">
+    <div class="nav-label">Tổng quan</div>
+    <button class="nav-item active" onclick="goTo('dashboard')"><span class="icon">📊</span>Dashboard</button>
+    <button class="nav-item" onclick="goTo('alerts')"><span class="icon">🔔</span>Cảnh báo<span class="nav-badge" id="alert-count" style="display:none"></span></button>
+    <button class="nav-item" onclick="goTo('costs')"><span class="icon">💰</span>Chi phí</button>
+    <div class="nav-label" style="margin-top:8px">Quản lý</div>
+    <button class="nav-item" onclick="goTo('server-mov')"><span class="icon">🖥️</span>SERVER MOV</button>
+    <button class="nav-item" onclick="goTo('tuan')"><span class="icon">👤</span>TUẤN</button>
+    <button class="nav-item" onclick="goTo('hostinger')"><span class="icon">🌐</span>HOSTINGER</button>
+    <div class="nav-label" style="margin-top:8px">Đồng bộ</div>
+    <button class="nav-item" onclick="syncNow()"><span class="icon">🔄</span>Đồng bộ ngay</button>
+    <button class="nav-item" onclick="doLogout()"><span class="icon">🚪</span>Đăng xuất</button>
+  </nav>
+  <div class="sidebar-footer">
+    Người dùng: <b id="user-label">—</b><br>
+    Cập nhật: <span id="last-updated">—</span>
+  </div>
+</div>
+
+<div class="main">
+
+  <!-- DASHBOARD -->
+  <div class="view active" id="view-dashboard">
+    <div class="page-header">
+      <div class="page-title"><h2>Dashboard</h2><p id="today-label"></p></div>
+      <button class="btn success sm" onclick="syncNow()">🔄 Đồng bộ</button>
+    </div>
+    <div class="stat-grid" id="stat-grid"></div>
+    <div class="panel">
+      <div class="panel-head"><h2>🔔 Cảnh báo hết hạn</h2></div>
+      <div class="tbl-wrap"><table>
+        <thead><tr><th>#</th><th>Sheet</th><th>Nhà CC</th><th>Mục đích</th><th>Ngày hết hạn</th><th>Còn lại</th><th>Trạng thái</th></tr></thead>
+        <tbody id="dash-alerts"></tbody>
+      </table></div>
+    </div>
+    <div class="panel">
+      <div class="panel-head"><h2>💰 Tổng chi phí</h2></div>
+      <div class="cost-grid" id="dash-costs"></div>
+    </div>
+  </div>
+
+  <!-- ALERTS -->
+  <div class="view" id="view-alerts">
+    <div class="page-header">
+      <div class="page-title"><h2>🔔 Cảnh báo hết hạn</h2><p>Nhắc trước <b id="warn-days-label">3</b> ngày</p></div>
+      <div style="display:flex;align-items:center;gap:10px">
+        <label style="font-size:13px;color:var(--text2)">Nhắc trước:</label>
+        <input type="number" id="warn-days-input" value="3" min="1" max="90" style="width:70px;padding:7px 10px;border-radius:var(--radius-sm);border:1px solid var(--border);background:var(--surface);color:var(--text);font-size:13px">
+        <button class="btn sm" onclick="applyWarnDays()">Áp dụng</button>
+      </div>
+    </div>
+    <div class="panel">
+      <div class="tbl-wrap"><table>
+        <thead><tr><th>#</th><th>Sheet</th><th>Nhà CC</th><th>Mục đích</th><th>Ngày hết hạn</th><th>Còn lại</th><th>Trạng thái</th><th>Hành động</th></tr></thead>
+        <tbody id="alert-body"></tbody>
+      </table></div>
+    </div>
+  </div>
+
+  <!-- COSTS -->
+  <div class="view" id="view-costs">
+    <div class="page-header"><div class="page-title"><h2>💰 Tổng chi phí gia hạn</h2><p>Tổng hợp từ tất cả sheet</p></div></div>
+    <div class="cost-grid" id="cost-summary-cards" style="margin-bottom:20px"></div>
+    <div class="panel">
+      <div class="tbl-wrap"><table>
+        <thead><tr><th>#</th><th>Sheet</th><th>Nhà CC</th><th>Mục đích</th><th>Giá (USDT)</th><th>Phí TT</th><th>Tổng</th></tr></thead>
+        <tbody id="cost-body"></tbody>
+        <tfoot id="cost-foot"></tfoot>
+      </table></div>
+    </div>
+  </div>
+
+  <!-- SERVER MOV -->
+  <div class="view" id="view-server-mov">
+    <div class="page-header">
+      <div class="page-title"><h2>🖥️ SERVER MOV</h2><p>Dedicated servers & VPS chính</p></div>
+      <div class="search-bar">
+        <input type="text" id="search-server-mov" placeholder="Tìm kiếm..." oninput="renderSheet('server-mov')">
+        <button class="btn primary" onclick="openAdd('server-mov')">+ Thêm server</button>
+      </div>
+    </div>
+    <div class="panel"><div class="tbl-wrap"><table>
+      <thead><tr><th>#</th><th>Nhà CC</th><th>Loại server</th><th>Mục đích</th><th>Email</th><th>Ngày hết hạn</th><th>Giá</th><th>Phí TT</th><th>IP Server</th><th>Trạng thái</th><th></th></tr></thead>
+      <tbody id="body-server-mov"></tbody>
+    </table></div></div>
+  </div>
+
+  <!-- TUẤN -->
+  <div class="view" id="view-tuan">
+    <div class="page-header">
+      <div class="page-title"><h2>👤 TUẤN</h2><p>Server & hosting do Tuấn quản lý</p></div>
+      <div class="search-bar">
+        <input type="text" id="search-tuan" placeholder="Tìm kiếm..." oninput="renderSheet('tuan')">
+        <button class="btn primary" onclick="openAdd('tuan')">+ Thêm</button>
+      </div>
+    </div>
+    <div class="panel"><div class="tbl-wrap"><table>
+      <thead><tr><th>#</th><th>Nhà CC</th><th>Loại</th><th>Người mua</th><th>Mục đích</th><th>Email</th><th>Ngày hết hạn</th><th>Giá</th><th>Trạng thái</th><th></th></tr></thead>
+      <tbody id="body-tuan"></tbody>
+    </table></div></div>
+  </div>
+
+  <!-- HOSTINGER -->
+  <div class="view" id="view-hostinger">
+    <div class="page-header">
+      <div class="page-title"><h2>🌐 HOSTINGER</h2><p>Các gói hosting lẻ</p></div>
+      <div class="search-bar">
+        <input type="text" id="search-hostinger" placeholder="Tìm kiếm..." oninput="renderSheet('hostinger')">
+        <button class="btn primary" onclick="openAdd('hostinger')">+ Thêm host</button>
+      </div>
+    </div>
+    <div class="panel"><div class="tbl-wrap"><table>
+      <thead><tr><th>#</th><th>Nhà CC</th><th>Mục đích</th><th>Thời hạn</th><th>Email</th><th>Ngày hết hạn</th><th>Giá</th><th>Trạng thái</th><th></th></tr></thead>
+      <tbody id="body-hostinger"></tbody>
+    </table></div></div>
+  </div>
+
+</div><!-- end .main -->
+</div><!-- end #app-screen -->
+
+<!-- Modal -->
+<div class="modal-overlay" id="modal-overlay">
+  <div class="modal">
+    <div class="modal-head">
+      <h3 id="modal-title">Thêm mới</h3>
+      <button class="icon-btn" onclick="closeModal()">✕</button>
+    </div>
+    <div class="modal-body"><div class="form-grid" id="modal-form"></div></div>
+    <div class="modal-foot">
+      <button class="btn" onclick="closeModal()">Hủy</button>
+      <button class="btn primary" onclick="saveEntry()">💾 Lưu & Đồng bộ</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+// ─── Config ───────────────────────────────────────────────────────────────────
+const API = '';  // same origin
+let token = '';
+let WARN_DAYS = 3;
+let data = {'server-mov':[],'tuan':[],'hostinger':[]};
+let currentView = 'dashboard';
+let editSheet = null, editIdx = null;
+let syncInterval = null;
+
+// ─── Auth ─────────────────────────────────────────────────────────────────────
+function doLogin() {
+  const pass = document.getElementById('login-pass').value.trim();
+  if (!pass) return;
+  token = pass;
+  document.getElementById('login-err').style.display = 'none';
+  fetchData().then(ok => {
+    if (ok) {
+      document.getElementById('login-screen').style.display = 'none';
+      document.getElementById('app-screen').style.display = '';
+      document.getElementById('user-label').textContent = 'Member';
+      document.getElementById('today-label').textContent = 'Hôm nay: ' + new Date().toLocaleDateString('vi-VN', {weekday:'long',day:'2-digit',month:'2-digit',year:'numeric'});
+      startAutoSync();
+    } else {
+      document.getElementById('login-err').style.display = '';
+      token = '';
+    }
+  });
+}
+function doLogout() {
+  token = '';
+  clearInterval(syncInterval);
+  document.getElementById('login-screen').style.display = 'flex';
+  document.getElementById('app-screen').style.display = 'none';
+  document.getElementById('login-pass').value = '';
+}
+document.getElementById('login-pass').addEventListener('keydown', e => { if(e.key==='Enter') doLogin(); });
+
+// ─── Sync ─────────────────────────────────────────────────────────────────────
+function setSyncStatus(state, msg) {
+  const dot = document.getElementById('sync-dot');
+  const lbl = document.getElementById('sync-label');
+  dot.className = 'sync-dot ' + state;
+  lbl.textContent = msg;
+}
+async function fetchData() {
+  setSyncStatus('loading', 'Đang tải...');
+  try {
+    const r = await fetch(API + '/api/data');
+    if (!r.ok) { setSyncStatus('err', 'Lỗi kết nối'); return false; }
+    const d = await r.json();
+    // test write auth by attempting save with token
+    const testR = await fetch(API + '/api/data', {
+      method: 'POST',
+      headers: {'Content-Type':'application/json','Authorization':'Bearer '+token},
+      body: JSON.stringify(d)
+    });
+    if (testR.status === 401) { setSyncStatus('err', 'Sai mật khẩu'); return false; }
+    data = d;
+    WARN_DAYS = d.warn_days || 3;
+    setSyncStatus('ok', 'Đã đồng bộ ' + new Date().toLocaleTimeString('vi-VN'));
+    document.getElementById('last-updated').textContent = d.last_updated ? new Date(d.last_updated).toLocaleString('vi-VN') : '—';
+    return true;
+  } catch(e) { setSyncStatus('err', 'Mất kết nối'); return false; }
+}
+async function pushData() {
+  setSyncStatus('loading', 'Đang lưu...');
+  try {
+    data.warn_days = WARN_DAYS;
+    const r = await fetch(API + '/api/data', {
+      method: 'POST',
+      headers: {'Content-Type':'application/json','Authorization':'Bearer '+token},
+      body: JSON.stringify(data)
+    });
+    if (!r.ok) { setSyncStatus('err', 'Lỗi lưu'); toast('Lỗi lưu dữ liệu!','error'); return false; }
+    const res = await r.json();
+    document.getElementById('last-updated').textContent = new Date(res.last_updated).toLocaleString('vi-VN');
+    setSyncStatus('ok', 'Đã lưu ' + new Date().toLocaleTimeString('vi-VN'));
+    return true;
+  } catch(e) { setSyncStatus('err', 'Mất kết nối'); toast('Mất kết nối!','error'); return false; }
+}
+async function syncNow() {
+  await fetchData();
+  refreshCurrentView();
+  toast('Đã đồng bộ dữ liệu!', 'info');
+}
+function startAutoSync() {
+  clearInterval(syncInterval);
+  syncInterval = setInterval(async () => {
+    await fetchData();
+    refreshCurrentView();
+  }, 30000); // every 30s
+}
+
+// ─── Helpers ─────────────────────────────────────────────────────────────────
+const TODAY = () => { const d=new Date(); d.setHours(0,0,0,0); return d; };
+function daysLeft(exp) {
+  if (!exp) return null;
+  const d = new Date(exp); if (isNaN(d)) return null;
+  d.setHours(0,0,0,0); return Math.round((d - TODAY()) / 86400000);
+}
+function statusOf(row) {
+  const dl = daysLeft(row.expiry);
+  if (dl === null) return {label:'Không rõ', cls:'unknown'};
+  if (dl < 0) return {label:'Đã hết hạn', cls:'expired'};
+  if (dl <= WARN_DAYS) return {label:`Còn ${dl} ngày`, cls:'warning'};
+  return {label:'Đang dùng', cls:'active'};
+}
+function fmtDate(v) { if(!v) return '—'; const d=new Date(v); return isNaN(d)?v:d.toLocaleDateString('vi-VN'); }
+function fmtU(v) { if(!v&&v!==0) return '—'; const n=parseFloat(String(v).replace(/[^0-9.]/g,'')); return isNaN(n)||n===0?'—':n.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2})+' $'; }
+function xU(v) { if(!v&&v!==0) return 0; const n=parseFloat(String(v).replace(/[^0-9.]/g,'')); return isNaN(n)?0:n; }
+function esc(s) { return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+function badge(row) { const s=statusOf(row); return `<span class="badge ${s.cls}">${s.label}</span>`; }
+function toast(msg, type='success') {
+  const t = document.getElementById('toast');
+  t.textContent = msg; t.className = `toast ${type} show`;
+  setTimeout(() => t.classList.remove('show'), 2800);
+}
+function allRows() {
+  return [
+    ...data['server-mov'].map(r=>({...r,_sheet:'SERVER MOV',_key:'server-mov'})),
+    ...data['tuan'].map(r=>({...r,_sheet:'TUẤN',_key:'tuan'})),
+    ...data['hostinger'].map(r=>({...r,_sheet:'HOSTINGER',_key:'hostinger'})),
+  ];
+}
+function emptyRow(cols) { return `<tr><td colspan="${cols}" style="text-align:center;padding:32px;color:var(--text2)">Không có dữ liệu</td></tr>`; }
+
+// ─── Navigation ───────────────────────────────────────────────────────────────
+function goTo(view) {
+  currentView = view;
+  document.querySelectorAll('.view').forEach(v=>v.classList.remove('active'));
+  document.querySelectorAll('.nav-item').forEach(n=>n.classList.remove('active'));
+  document.getElementById('view-'+view).classList.add('active');
+  const map = {dashboard:0,alerts:1,costs:2,'server-mov':3,tuan:4,hostinger:5,_sync:6,_logout:7};
+  document.querySelectorAll('.nav-item')[map[view]]?.classList.add('active');
+  refreshCurrentView();
+}
+function refreshCurrentView() {
+  if (currentView==='dashboard') renderDashboard();
+  else if (currentView==='alerts') renderAlerts();
+  else if (currentView==='costs') renderCosts();
+  else renderSheet(currentView);
+}
+
+// ─── Dashboard ────────────────────────────────────────────────────────────────
+function renderDashboard() {
+  const all = allRows();
+  const active = all.filter(r=>statusOf(r).cls==='active').length;
+  const expired = all.filter(r=>statusOf(r).cls==='expired').length;
+  const warning = all.filter(r=>statusOf(r).cls==='warning').length;
+  document.getElementById('stat-grid').innerHTML = `
+    <div class="stat-card blue"><div class="s-label">Tổng server/host</div><div class="s-val">${all.length}</div></div>
+    <div class="stat-card green"><div class="s-label">Đang hoạt động</div><div class="s-val">${active}</div></div>
+    <div class="stat-card amber"><div class="s-label">Sắp hết hạn</div><div class="s-val">${warning}</div></div>
+    <div class="stat-card red"><div class="s-label">Đã hết hạn</div><div class="s-val">${expired}</div></div>`;
+  const cnt = expired + warning;
+  const ac = document.getElementById('alert-count');
+  if (cnt > 0) { ac.style.display=''; ac.textContent=cnt; } else ac.style.display='none';
+  const alerts = all.filter(r=>{const dl=daysLeft(r.expiry);return dl!==null&&dl<=WARN_DAYS;}).sort((a,b)=>daysLeft(a.expiry)-daysLeft(b.expiry));
+  document.getElementById('dash-alerts').innerHTML = alerts.length === 0
+    ? `<tr><td colspan="7" style="text-align:center;padding:24px;color:var(--text2)">Không có cảnh báo!</td></tr>`
+    : alerts.map((r,i) => { const dl=daysLeft(r.expiry); return `<tr class="${dl<0?'expired-row':dl<=WARN_DAYS?'warn-row':''}"><td>${i+1}</td><td>${esc(r._sheet)}</td><td>${esc(r.provider)}</td><td>${esc(r.purpose||'—')}</td><td>${fmtDate(r.expiry)}</td><td>${dl<0?'Quá '+Math.abs(dl)+' ngày':dl+' ngày'}</td><td>${badge(r)}</td></tr>`; }).join('');
+  const costs = all.filter(r=>xU(r.price)>0);
+  let base=0, fee=0; costs.forEach(r=>{base+=xU(r.price);fee+=xU(r.fee);});
+  document.getElementById('dash-costs').innerHTML = `
+    <div class="cost-card"><div class="c-label">Tổng giá gốc</div><div class="c-val" style="color:var(--blue)">${fmtU(base)}</div></div>
+    <div class="cost-card"><div class="c-label">Tổng phí TT</div><div class="c-val" style="color:var(--text2)">${fmtU(fee)}</div></div>
+    <div class="cost-card"><div class="c-label">Tổng cộng</div><div class="c-val" style="color:var(--red)">${fmtU(base+fee)}</div></div>`;
+}
+
+// ─── Alerts ───────────────────────────────────────────────────────────────────
+function applyWarnDays() {
+  WARN_DAYS = parseInt(document.getElementById('warn-days-input').value)||3;
+  document.getElementById('warn-days-label').textContent = WARN_DAYS;
+  pushData().then(()=>{ renderAlerts(); renderDashboard(); toast(`Nhắc trước ${WARN_DAYS} ngày`); });
+}
+function renderAlerts() {
+  document.getElementById('warn-days-input').value = WARN_DAYS;
+  document.getElementById('warn-days-label').textContent = WARN_DAYS;
+  const alerts = allRows().filter(r=>{const dl=daysLeft(r.expiry);return dl!==null&&dl<=WARN_DAYS;}).sort((a,b)=>daysLeft(a.expiry)-daysLeft(b.expiry));
+  document.getElementById('alert-body').innerHTML = alerts.length === 0
+    ? `<tr><td colspan="8" style="text-align:center;padding:32px;color:var(--text2)">Không có cảnh báo trong ${WARN_DAYS} ngày tới!</td></tr>`
+    : alerts.map((r,i)=>{ const dl=daysLeft(r.expiry); return `<tr class="${dl<0?'expired-row':dl<=WARN_DAYS?'warn-row':''}"><td>${i+1}</td><td>${esc(r._sheet)}</td><td>${esc(r.provider)}</td><td>${esc(r.purpose||'—')}</td><td>${fmtDate(r.expiry)}</td><td>${dl<0?'Quá '+Math.abs(dl)+' ngày':dl+' ngày'}</td><td>${badge(r)}</td><td><span style="color:var(--red);font-weight:600;font-size:12px">${dl<0?'Gia hạn ngay!':'Gia hạn sớm'}</span></td></tr>`; }).join('');
+}
+
+// ─── Costs ────────────────────────────────────────────────────────────────────
+function renderCosts() {
+  const all = allRows().filter(r=>xU(r.price)>0);
+  let base=0, fee=0;
+  document.getElementById('cost-body').innerHTML = all.map((r,i)=>{ const p=xU(r.price),f=xU(r.fee); base+=p; fee+=f; return `<tr><td>${i+1}</td><td>${esc(r._sheet)}</td><td>${esc(r.provider)}</td><td>${esc(r.purpose||'—')}</td><td style="text-align:right">${fmtU(p)}</td><td style="text-align:right">${f?fmtU(f):'—'}</td><td style="text-align:right;font-weight:600">${fmtU(p+f)}</td></tr>`; }).join('');
+  document.getElementById('cost-foot').innerHTML = `<tr><td colspan="4" style="padding:10px 12px">Tổng cộng</td><td style="text-align:right;padding:10px 12px">${fmtU(base)}</td><td style="text-align:right;padding:10px 12px">${fmtU(fee)}</td><td style="text-align:right;padding:10px 12px;color:var(--red)">${fmtU(base+fee)}</td></tr>`;
+  document.getElementById('cost-summary-cards').innerHTML = `
+    <div class="cost-card"><div class="c-label">Tổng giá gốc</div><div class="c-val" style="color:var(--blue)">${fmtU(base)}</div></div>
+    <div class="cost-card"><div class="c-label">Tổng phí TT</div><div class="c-val" style="color:var(--text2)">${fmtU(fee)}</div></div>
+    <div class="cost-card"><div class="c-label">Tổng cộng</div><div class="c-val" style="color:var(--red)">${fmtU(base+fee)}</div></div>`;
+}
+
+// ─── Sheet tables ─────────────────────────────────────────────────────────────
+function filterRows(sheet) {
+  const q = (document.getElementById('search-'+sheet)?.value||'').toLowerCase();
+  return data[sheet].filter(r=>!q||JSON.stringify(r).toLowerCase().includes(q));
+}
+function renderSheet(sheet) {
+  const rows = filterRows(sheet);
+  const realIdx = r => data[sheet].indexOf(r);
+  if (sheet==='server-mov') {
+    document.getElementById('body-server-mov').innerHTML = rows.length===0 ? emptyRow(11) : rows.map((r,i)=>`<tr><td>${i+1}</td><td>${esc(r.provider)}</td><td class="td-sm">${esc(r.type)}</td><td>${esc(r.purpose||'—')}</td><td class="td-sm td-mono">${esc(r.email)}</td><td>${fmtDate(r.expiry)}</td><td style="text-align:right">${fmtU(r.price)}</td><td style="text-align:right">${fmtU(r.fee)}</td><td class="td-mono td-sm">${esc(r.ip||'—')}</td><td>${badge(r)}</td><td><div class="actions"><button class="icon-btn" onclick="openEdit('server-mov',${realIdx(r)})" title="Sửa">✎</button><button class="icon-btn del" onclick="del('server-mov',${realIdx(r)})" title="Xóa">✕</button></div></td></tr>`).join('');
+  } else if (sheet==='tuan') {
+    document.getElementById('body-tuan').innerHTML = rows.length===0 ? emptyRow(10) : rows.map((r,i)=>`<tr><td>${i+1}</td><td>${esc(r.provider)}</td><td class="td-sm">${esc(r.type)}</td><td>${esc(r.buyer||'—')}</td><td>${esc(r.purpose||'—')}</td><td class="td-sm td-mono">${esc(r.email)}</td><td>${fmtDate(r.expiry)}</td><td style="text-align:right">${fmtU(r.price)}</td><td>${badge(r)}</td><td><div class="actions"><button class="icon-btn" onclick="openEdit('tuan',${realIdx(r)})" title="Sửa">✎</button><button class="icon-btn del" onclick="del('tuan',${realIdx(r)})" title="Xóa">✕</button></div></td></tr>`).join('');
+  } else {
+    document.getElementById('body-hostinger').innerHTML = rows.length===0 ? emptyRow(9) : rows.map((r,i)=>`<tr><td>${i+1}</td><td>${esc(r.provider)}</td><td>${esc(r.purpose||'—')}</td><td><span class="tag">${esc(r.duration||'—')}</span></td><td class="td-sm td-mono">${esc(r.email)}</td><td>${fmtDate(r.expiry)}</td><td style="text-align:right">${fmtU(r.price)}</td><td>${badge(r)}</td><td><div class="actions"><button class="icon-btn" onclick="openEdit('hostinger',${realIdx(r)})" title="Sửa">✎</button><button class="icon-btn del" onclick="del('hostinger',${realIdx(r)})" title="Xóa">✕</button></div></td></tr>`).join('');
+  }
+}
+
+// ─── Form ─────────────────────────────────────────────────────────────────────
+const FIELDS = {
+  'server-mov':[{k:'provider',l:'Nhà cung cấp',t:'text'},{k:'type',l:'Loại server',t:'text'},{k:'purpose',l:'Mục đích / Host',t:'text'},{k:'email',l:'Email đăng ký',t:'text'},{k:'password',l:'Mật khẩu',t:'text'},{k:'recovery',l:'Recovery email',t:'text'},{k:'expiry',l:'Ngày hết hạn',t:'date'},{k:'price',l:'Giá (USDT)',t:'number'},{k:'fee',l:'Phí TT (USDT)',t:'number'},{k:'ip',l:'IP Server',t:'text'},{k:'rootpass',l:'Root Password',t:'text'},{k:'cpanel',l:'cPanel User',t:'text'},{k:'cpanel_link',l:'Link cPanel',t:'text',full:true},{k:'seed',l:'Recovery Seed (12 từ)',t:'textarea',full:true},{k:'note',l:'Ghi chú',t:'text',full:true}],
+  'tuan':[{k:'provider',l:'Nhà cung cấp',t:'text'},{k:'type',l:'Loại',t:'text'},{k:'buyer',l:'Người mua',t:'text'},{k:'purpose',l:'Mục đích / Host',t:'text'},{k:'email',l:'Email',t:'text'},{k:'password',l:'Mật khẩu',t:'text'},{k:'recovery',l:'Recovery email',t:'text'},{k:'expiry',l:'Ngày hết hạn',t:'date'},{k:'price',l:'Giá (USDT)',t:'number'},{k:'fee',l:'Phí TT (USDT)',t:'number'},{k:'seed',l:'Recovery Seed',t:'textarea',full:true},{k:'note',l:'Ghi chú',t:'text',full:true}],
+  'hostinger':[{k:'provider',l:'Nhà cung cấp',t:'text'},{k:'purpose',l:'Mục đích',t:'text'},{k:'duration',l:'Thời hạn',t:'text'},{k:'email',l:'Email',t:'text'},{k:'password',l:'Mật khẩu',t:'text'},{k:'recovery',l:'Recovery email',t:'text'},{k:'expiry',l:'Ngày hết hạn',t:'date'},{k:'price',l:'Giá (USDT)',t:'number'},{k:'fee',l:'Phí TT (USDT)',t:'number'},{k:'host',l:'Link cPanel host',t:'text',full:true},{k:'host_user',l:'Host user',t:'text'},{k:'host_pass',l:'Host password',t:'text'},{k:'seed',l:'Recovery Seed',t:'textarea',full:true},{k:'note',l:'Ghi chú',t:'text',full:true}]
+};
+function buildForm(sheet, row) {
+  return FIELDS[sheet].map(f => {
+    const val = row&&row[f.k]!=null ? esc(row[f.k]) : '';
+    const cls = f.full ? 'form-group full' : 'form-group';
+    if (f.t==='textarea') return `<div class="${cls}"><label>${f.l}</label><textarea id="f-${f.k}">${row&&row[f.k]?row[f.k]:''}</textarea></div>`;
+    return `<div class="${cls}"><label>${f.l}</label><input type="${f.t}" id="f-${f.k}" value="${val}" step="${f.t==='number'?'0.01':''}"></div>`;
+  }).join('');
+}
+function openAdd(sheet) { editSheet=sheet; editIdx=null; document.getElementById('modal-title').textContent='Thêm mới — '+sheet.toUpperCase(); document.getElementById('modal-form').innerHTML=buildForm(sheet,null); document.getElementById('modal-overlay').classList.add('open'); }
+function openEdit(sheet, idx) { editSheet=sheet; editIdx=idx; document.getElementById('modal-title').textContent='Chỉnh sửa'; document.getElementById('modal-form').innerHTML=buildForm(sheet,data[sheet][idx]); document.getElementById('modal-overlay').classList.add('open'); }
+function closeModal() { document.getElementById('modal-overlay').classList.remove('open'); }
+function saveEntry() {
+  const fields = FIELDS[editSheet];
+  const row = {};
+  fields.forEach(f => { const el=document.getElementById('f-'+f.k); if(!el) return; row[f.k]=f.t==='number'?parseFloat(el.value)||0:el.value.trim(); });
+  if (editIdx===null) { data[editSheet].push(row); } else { data[editSheet][editIdx]=row; }
+  pushData().then(ok => {
+    if (ok) toast(editIdx===null?'Đã thêm & đồng bộ!':'Đã lưu & đồng bộ!');
+    closeModal();
+    refreshCurrentView();
+  });
+}
+function del(sheet, idx) {
+  if (!confirm('Xóa server/host này? Thay đổi sẽ đồng bộ cho cả team.')) return;
+  data[sheet].splice(idx, 1);
+  pushData().then(ok => { if(ok) toast('Đã xóa & đồng bộ!','error'); refreshCurrentView(); });
+}
+document.getElementById('modal-overlay').addEventListener('click', function(e){if(e.target===this)closeModal();});
+document.addEventListener('keydown', e=>{if(e.key==='Escape')closeModal();});
+</script>
+</body>
+</html>
